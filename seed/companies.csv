@@ -51,11 +51,9 @@ Affirm,greenhouse,affirm,2000,"San Francisco, CA",Fintech
 Wise,greenhouse,wise,5500,"London, UK",Fintech
 Modern Treasury,ashby,moderntreasury,150,"San Francisco, CA",Fintech
 Column,ashby,column,100,"San Francisco, CA",Fintech
-Stytch,ashby,stytch,120,"San Francisco, CA",Auth
 Carta,greenhouse,carta,1500,"San Francisco, CA",Fintech
 Alloy,greenhouse,alloy,400,"New York, NY",Fintech
 GitLab,greenhouse,gitlab,2100,Remote,Dev tools
-Confluent,ashby,confluent,3000,"Mountain View, CA",Data
 Elastic,greenhouse,elastic,3500,"Mountain View, CA",Search
 MongoDB,greenhouse,mongodb,5000,"New York, NY",Database
 Grafana Labs,greenhouse,grafanalabs,1200,"New York, NY",Observability
