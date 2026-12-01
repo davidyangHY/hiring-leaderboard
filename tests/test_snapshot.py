@@ -1,4 +1,5 @@
-"""Snapshot storage: reruns are safe, and a rejected day writes nothing."""
+"""Snapshot storage: reruns are safe, a rejected day writes nothing, and a broken
+company is quarantined instead of blocking the day."""
 
 import pytest
 
@@ -59,19 +60,76 @@ def run(tmp_path, seed, snaps):
                                        second_pass_delay=0)
 
 
-def test_failed_company_blocks_the_whole_day(project, monkeypatch):
+def quarantine_log(tmp_path):
+    return (tmp_path / "quarantine.csv").read_text().splitlines()
+
+
+def zero_for_beta(company, ats, slug, captured_at=None):
+    return [] if company == "Beta" else roles(company, range(10), captured_at)
+
+
+def all_healthy(company, ats, slug, captured_at=None):
+    return roles(company, range(10), captured_at)
+
+
+def test_failed_company_is_quarantined_and_the_day_saved(project, monkeypatch):
     tmp_path, seed, snaps = project
 
     def fake_fetch(company, ats, slug, captured_at=None):
         if company == "Beta":
-            raise FetchError("HTTP 503 after 4 attempts")
+            raise FetchError("HTTP 404 from https://example.test")
         return roles(company, range(10), captured_at)
 
     monkeypatch.setattr(snapshot, "fetch_company", fake_fetch)
+    stats = run(tmp_path, seed, snaps)
+    assert stats["roles"] == 10 and set(stats["quarantined"]) == {"Beta"}
+    assert (snaps / "2026-10-17.parquet").exists()
+    log = quarantine_log(tmp_path)
+    assert log[0] == "captured_at,company,reason" and log[1].startswith("2026-10-17,Beta,")
+
+
+def test_quarantined_company_is_still_checked_against_its_last_good_day(project, monkeypatch):
+    """Beta fails on the 17th and answers with zero roles on the 18th. The zero
+    is compared with its 10 roles on the 16th, not treated as a new company."""
+    tmp_path, seed, snaps = project
+
+    def beta_fails(company, ats, slug, captured_at=None):
+        if company == "Beta":
+            raise FetchError("ReadTimeout")
+        return roles(company, range(10), captured_at)
+
+    monkeypatch.setattr(snapshot, "fetch_company", beta_fails)
+    run(tmp_path, seed, snaps)
+    monkeypatch.setattr(snapshot, "fetch_company", zero_for_beta)
+    stats = snapshot.run_daily_snapshot(db_path=tmp_path / "run2.duckdb", captured_at="2026-10-18",
+                                        delay=0, snapshot_dir=snaps, seed_path=seed,
+                                        second_pass_delay=0)
+    assert set(stats["quarantined"]) == {"Beta"}
+    assert len(quarantine_log(tmp_path)) == 3   # header + the 17th + the 18th
+
+
+def test_rerun_that_recovers_clears_the_days_quarantine(project, monkeypatch):
+    tmp_path, seed, snaps = project
+    monkeypatch.setattr(snapshot, "fetch_company", zero_for_beta)
+    run(tmp_path, seed, snaps)
+    assert len(quarantine_log(tmp_path)) == 2
+    monkeypatch.setattr(snapshot, "fetch_company", all_healthy)
+    stats = snapshot.run_daily_snapshot(db_path=tmp_path / "rerun.duckdb", captured_at="2026-10-17",
+                                        delay=0, snapshot_dir=snaps, seed_path=seed,
+                                        second_pass_delay=0)
+    assert stats["roles"] == 20 and not stats["quarantined"]
+    assert quarantine_log(tmp_path) == ["captured_at,company,reason"]
+
+
+def test_whole_day_problem_still_blocks_and_writes_nothing(project, monkeypatch):
+    tmp_path, seed, snaps = project
+    monkeypatch.setattr(snapshot, "fetch_company", lambda company, ats, slug, captured_at=None:
+                        roles(company, range(3), captured_at))   # 20 roles fall to 6
     with pytest.raises(snapshot.SnapshotRejected) as exc:
         run(tmp_path, seed, snaps)
-    assert any("Beta" in e for e in exc.value.errors)
+    assert any("total roles fell" in e for e in exc.value.errors)
     assert not (snaps / "2026-10-17.parquet").exists()
+    assert not (tmp_path / "quarantine.csv").exists()
 
 
 def test_company_that_recovers_on_the_second_pass_is_saved(project, monkeypatch):
@@ -92,13 +150,12 @@ def test_company_that_recovers_on_the_second_pass_is_saved(project, monkeypatch)
     assert (snaps / "2026-10-17.parquet").exists()
 
 
-def test_company_reporting_zero_blocks_the_whole_day(project, monkeypatch):
+def test_company_reporting_zero_is_quarantined(project, monkeypatch):
     tmp_path, seed, snaps = project
-    monkeypatch.setattr(snapshot, "fetch_company", lambda company, ats, slug, captured_at=None:
-                        [] if company == "Beta" else roles(company, range(10), captured_at))
-    with pytest.raises(snapshot.SnapshotRejected):
-        run(tmp_path, seed, snaps)
-    assert not (snaps / "2026-10-17.parquet").exists()
+    monkeypatch.setattr(snapshot, "fetch_company", zero_for_beta)
+    stats = run(tmp_path, seed, snaps)
+    assert set(stats["quarantined"]) == {"Beta"}
+    assert (snaps / "2026-10-17.parquet").exists()
 
 
 def test_healthy_day_is_saved(project, monkeypatch):

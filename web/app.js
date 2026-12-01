@@ -30,6 +30,13 @@ async function boot() {
 
   $("co-count").textContent = meta.total_companies;
   $("updated").textContent = "Updated " + (meta.last_snapshot || meta.date_max);
+  // A company whose board couldn't be read today keeps its last good data.
+  const stale = meta.quarantined || [];
+  if (stale.length) {
+    $("stale").textContent = "Not refreshed: " + stale
+      .map((q) => q.company + (q.since ? " (data from " + shortDate(q.since) + ")" : "")).join(", ");
+    $("stale").hidden = $("stale-dot").hidden = false;
+  }
 
   buildFunctions(meta.functions);
   wireControls();

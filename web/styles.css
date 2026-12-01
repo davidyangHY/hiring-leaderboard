@@ -136,7 +136,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: none; b
 
 /* ---------- Footer ---------- */
 .foot { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--hairline); }
-.foot-meta { display: flex; gap: 12px; color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .08em; }
+.foot-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .08em; }
 .foot-meta .dot { opacity: .5; }
 .foot-note { margin: 12px 0 0; color: var(--muted); font-size: .72rem; line-height: 1.5; max-width: 82ch; opacity: .8; }
 
@@ -203,3 +203,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: none; b
 }
 
 @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+
+@media (max-width: 600px) {
+  .foot-meta { flex-direction: column; }
+  .foot-meta .dot { display: none; }
+}

@@ -9,3 +9,8 @@ sources:
         description: One row per (captured_at, company, role_id) — daily board snapshots.
       - name: companies
         description: Tracked-company dimension mirrored from seed/companies.csv.
+      - name: quarantined_companies
+        description: >
+          Companies whose board couldn't be read (or suddenly reported zero roles) on
+          a day. That day was saved without them, so it doesn't count as a miss for
+          their roles. Loaded from the committed data/quarantine.csv.

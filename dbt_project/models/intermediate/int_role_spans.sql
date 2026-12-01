@@ -8,13 +8,27 @@
 -- Open vs. closed: a role is closed once it has been missing from
 -- `closed_after_missed_snapshots` consecutive snapshot days (see
 -- dbt_project.yml). Days we have no snapshot for (e.g. 2026-08-27) don't count
--- as misses. closed_on is the first day it went missing.
+-- as misses, and neither do days the role's company was quarantined (its board
+-- couldn't be read, so its roles were frozen, not gone). closed_on is the first
+-- day it went missing.
 with snaps as (
     select * from {{ ref('stg_role_snapshots') }}
 ),
 
 snapshot_days as (
     select distinct captured_at as day from snaps
+),
+
+quarantined as (
+    select captured_at as day, company from {{ source('raw', 'quarantined_companies') }}
+),
+
+-- The days each company's board was actually read.
+company_days as (
+    select c.company, d.day
+    from (select distinct company from snaps) c
+    cross join snapshot_days d
+    anti join quarantined q on q.company = c.company and q.day = d.day
 ),
 
 spans as (
@@ -41,10 +55,13 @@ spans as (
 with_misses as (
     select
         spans.*,
-        -- every snapshot day after its last sighting is a day it was missing
-        (select count(*) from snapshot_days d where d.day > spans.last_capture) as missed_snapshots,
-        (select min(d.day) from snapshot_days d where d.day > spans.last_capture) as first_missing_day
+        -- every day its company's board was read after its last sighting is a day it was missing
+        count(cd.day)  as missed_snapshots,
+        min(cd.day)    as first_missing_day
     from spans
+    left join company_days cd
+        on cd.company = spans.company and cd.day > spans.last_capture
+    group by all
 )
 
 select

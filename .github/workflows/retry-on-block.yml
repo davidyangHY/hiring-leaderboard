@@ -1,8 +1,9 @@
 name: Retry blocked snapshot
 
-# When a scheduled snapshot run fails (e.g. a job board stayed unreachable through
-# both retry passes and the validation gate blocked the day), wait 20 minutes and
-# run the snapshot again, instead of waiting hours for the backup cron.
+# When a scheduled snapshot run fails (the day was blocked, or saved with a company
+# quarantined because its board stayed unreachable through both retry passes),
+# wait 20 minutes and run the snapshot again. The re-run replaces the day, so a
+# board that has recovered by then is back in today's data.
 #
 # Loop guard: this only reacts to *scheduled* runs. The re-run it starts is a
 # workflow_dispatch run, so if the re-run also fails, it can't trigger another.

@@ -10,11 +10,14 @@ window" is later derived by first-seen date:
 so a role counts as *new* in the window that contains its first snapshot. Closed
 roles simply stop appearing — their last snapshot marks when they went away.
 
-Nothing is written until the day passes the validation gate (src/validate.py):
-a company that can't be fetched, or one that suddenly reports zero roles, blocks
-the whole snapshot rather than saving a partial one. Running twice in one day
-replaces that day's rows, so reruns are safe. The ``companies`` dim table mirrors
-the seed so downstream joins (e.g. roles per headcount) don't need the CSV.
+Nothing is written until the day passes the validation gate (src/validate.py).
+A company that can't be fetched, or one that suddenly reports zero roles, is
+*quarantined*: the day is saved without it and the company is recorded in
+data/quarantine.csv, so dbt doesn't treat its roles as closed that day. Problems
+with the whole day (e.g. a large total drop) still block it entirely. Running
+twice in one day replaces that day's rows, so reruns are safe. The ``companies``
+dim table mirrors the seed so downstream joins (e.g. roles per headcount) don't
+need the CSV.
 """
 
 from __future__ import annotations
@@ -39,6 +42,9 @@ DEFAULT_DB_PATH = Path("data/hiring.duckdb")
 # Committed, append-only history. The DuckDB file is a derived cache rebuilt
 # from these each run, so snapshot history survives ephemeral CI runners.
 SNAPSHOT_DIR = Path("data/snapshots")
+# Committed record of which companies were quarantined on which day. It lives
+# next to the snapshot folder (data/quarantine.csv for the real pipeline).
+QUARANTINE_FILE = "quarantine.csv"
 # Companies that still fail after their own retries get one more try at the end
 # of the run, after this pause. Short outages (e.g. a Greenhouse slowdown on one
 # board) have usually cleared by then, so the day isn't blocked for a blip.
@@ -69,6 +75,15 @@ CREATE TABLE IF NOT EXISTS role_snapshots (
     published_at DATE,
     PRIMARY KEY (captured_at, company, role_id)
 );
+
+-- Companies whose board couldn't be read on a day. Their roles are absent from
+-- that day's snapshot, and dbt must not count the day as a miss for them.
+CREATE TABLE IF NOT EXISTS quarantined_companies (
+    captured_at  DATE,
+    company      VARCHAR,
+    reason       VARCHAR,
+    PRIMARY KEY (captured_at, company)
+);
 """
 
 
@@ -80,12 +95,24 @@ def get_connection(db_path: Path | None = None) -> duckdb.DuckDBPyConnection:
     return con
 
 
+def _quarantine_path(snapshot_dir: Path | None) -> Path:
+    return Path(snapshot_dir or SNAPSHOT_DIR).parent / QUARANTINE_FILE
+
+
 def load_history(con: duckdb.DuckDBPyConnection, snapshot_dir: Path | None = None) -> int:
-    """Load all committed daily Parquet snapshots into role_snapshots.
+    """Load all committed daily Parquet snapshots, plus the quarantine log.
 
     This rebuilds full history on a fresh (e.g. CI) machine before today's fetch,
     so first-seen dates are computed against the complete record.
     """
+    q = _quarantine_path(snapshot_dir)
+    if q.exists():
+        con.execute(
+            "INSERT OR IGNORE INTO quarantined_companies "
+            "SELECT captured_at::DATE, company, reason "
+            "FROM read_csv(?, header=true, all_varchar=true)",
+            [str(q).replace("\\", "/")],
+        )
     d = Path(snapshot_dir or SNAPSHOT_DIR)
     files = sorted(d.glob("*.parquet")) if d.exists() else []
     if not files:
@@ -109,6 +136,23 @@ def write_day_parquet(con: duckdb.DuckDBPyConnection, captured_at: str,
         f"TO '{path}' (FORMAT parquet)",
         [captured_at],
     )
+    return out
+
+
+def write_quarantine(con: duckdb.DuckDBPyConnection, captured_at: str,
+                     quarantined: dict[str, str], snapshot_dir: Path | None = None) -> Path:
+    """Record today's quarantined companies (replacing any earlier run today) and
+    rewrite the committed CSV from the table."""
+    cap = _to_date(captured_at)
+    con.execute("DELETE FROM quarantined_companies WHERE captured_at = ?", [cap])
+    if quarantined:
+        con.executemany("INSERT INTO quarantined_companies VALUES (?, ?, ?)",
+                        [(cap, c, r) for c, r in sorted(quarantined.items())])
+    out = _quarantine_path(snapshot_dir)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    path = str(out).replace("\\", "/")
+    con.execute("COPY (SELECT * FROM quarantined_companies ORDER BY captured_at, company) "
+                f"TO '{path}' (HEADER, DELIMITER ',')")
     return out
 
 
@@ -139,14 +183,24 @@ def _to_date(value):
 
 
 def previous_counts(con: duckdb.DuckDBPyConnection, captured_at: str) -> tuple[str | None, dict[str, int]]:
-    """Per-company role counts from the most recent snapshot before ``captured_at``."""
+    """The most recent snapshot date before ``captured_at``, and each company's
+    role count on *its own* most recent snapshot with roles.
+
+    Per-company, so a company quarantined yesterday is still compared with its
+    last good day instead of looking new (which would skip the zero check).
+    """
     prev = con.execute(
         "SELECT MAX(captured_at) FROM role_snapshots WHERE captured_at < ?", [captured_at]
     ).fetchone()[0]
     if prev is None:
         return None, {}
     rows = con.execute(
-        "SELECT company, COUNT(*) FROM role_snapshots WHERE captured_at = ? GROUP BY company", [prev]
+        """WITH last AS (
+               SELECT company, MAX(captured_at) AS day FROM role_snapshots
+               WHERE captured_at < ? GROUP BY company)
+           SELECT r.company, COUNT(*) FROM role_snapshots r
+           JOIN last ON r.company = last.company AND r.captured_at = last.day
+           GROUP BY r.company""", [captured_at]
     ).fetchall()
     return str(prev), {company: n for company, n in rows}
 
@@ -226,8 +280,9 @@ def run_daily_snapshot(
     """Fetch every seed company, validate the day, and store it only if it passes.
 
     Companies that fail are retried once more at the end of the run, after
-    ``second_pass_delay`` seconds. Raises ``SnapshotRejected`` (writing nothing)
-    if validation still fails.
+    ``second_pass_delay`` seconds. Companies still failing (or suddenly at zero)
+    are quarantined and the day is saved without them. Raises ``SnapshotRejected``
+    (writing nothing) if the day as a whole fails validation.
     """
     captured_at = captured_at or dt.date.today().isoformat()
     companies = load_companies(seed_path)
@@ -257,6 +312,7 @@ def run_daily_snapshot(
 
         written = write_snapshot(con, roles, captured_at)
         parquet = write_day_parquet(con, captured_at, snapshot_dir)  # persist today for future runs
+        write_quarantine(con, captured_at, result.quarantined, snapshot_dir)
     finally:
         con.close()
 
@@ -267,6 +323,7 @@ def run_daily_snapshot(
         "companies": len(companies),
         "roles": written,
         "warnings": result.warnings,
+        "quarantined": result.quarantined,
         "history_files_loaded": loaded,
         "parquet": str(parquet),
     }
@@ -275,7 +332,15 @@ def run_daily_snapshot(
 if __name__ == "__main__":  # pragma: no cover
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     try:
-        print(run_daily_snapshot())
+        stats = run_daily_snapshot()
+        print(stats)
+        if stats["quarantined"]:
+            # The day is saved. The workflow commits it, then fails on this file,
+            # so a quarantine still sends the failure alert.
+            lines = [f"{c}: {r}" for c, r in stats["quarantined"].items()]
+            Path("validation-errors.txt").write_text("\n".join(lines), encoding="utf-8")
+            logger.error("Saved, but %d compan%s QUARANTINED:\n- %s", len(lines),
+                         "y" if len(lines) == 1 else "ies", "\n- ".join(lines))
     except SnapshotRejected as exc:
         # Picked up by the workflow's failure alert.
         Path("validation-errors.txt").write_text("\n".join(exc.errors), encoding="utf-8")

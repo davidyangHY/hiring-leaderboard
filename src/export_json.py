@@ -71,6 +71,15 @@ def export(db_path: Path | None = None, out_dir: Path | None = None) -> dict:
                (select count(*) from mart_company_summary)
         from mart_new_roles_daily""").fetchone()
 
+    # Companies quarantined on the latest snapshot: their data is frozen at their
+    # last good day, which the site says in the footer.
+    quarantined = con.execute("""
+        select q.company,
+               (select max(captured_at) from role_snapshots r where r.company = q.company)
+        from quarantined_companies q
+        where q.captured_at = (select max(captured_at) from role_snapshots)
+        order by 1""").fetchall()
+
     meta = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "last_snapshot": str(last_snap),
@@ -79,6 +88,7 @@ def export(db_path: Path | None = None, out_dir: Path | None = None) -> dict:
         "total_companies": len(companies),
         "total_open_roles": sum(c["open_roles"] for c in companies),
         "functions": functions,
+        "quarantined": [{"company": c, "since": str(d) if d else None} for c, d in quarantined],
     }
 
     (out / "new_roles_daily.json").write_text(json.dumps(daily_json, separators=(",", ":")))

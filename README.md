@@ -59,9 +59,10 @@ The business logic lives in `src/`, so the pipeline is orchestrator-agnostic —
 
 An audit of the first 54 days found every run had reported success while six company-days were silently stored as zero roles, and five companies had shown no openings for weeks after moving job boards. The pipeline now fails loudly instead:
 
-- **No silent zeros:** a fetch either returns the board's real contents or raises. Timeouts, rate limits and server errors retry with backoff; a moved board (404) fails immediately. Companies still failing get a second pass at the end of the run, so a short outage on one board doesn't block the day.
-- **Validation gate:** before anything is written, the day is blocked if any company can't be fetched, a company with roles yesterday reports none, total roles drop more than 30%, or posting dates go missing. A blocked day saves, commits and deploys nothing, so the site keeps yesterday's data.
-- **Automatic re-runs:** if a scheduled run is blocked, the snapshot runs again 20 minutes later. A second scheduled run each afternoon also retries the day if the morning run never fired or was blocked, and does nothing otherwise. Re-running a day replaces it, so reruns are safe.
+- **No silent zeros:** a fetch either returns the board's real contents or raises. Timeouts, rate limits and server errors retry with backoff; a moved board (404) fails immediately. Companies still failing get a second pass at the end of the run.
+- **Quarantine, not outage:** a company that still can't be fetched, or that suddenly reports zero roles, is quarantined. The day is saved without it, its roles stay frozen at its last good snapshot (not marked closed, not counted as new), the site footer says so, and the run still fails so the maintainer is emailed. This came from a real incident: one company moving job boards used to block the whole day, and froze the site for 17 days.
+- **Validation gate:** problems with the whole day block it: total roles dropping more than 30%, posting dates going missing, or more than a quarter of companies quarantined at once. A blocked day saves, commits and deploys nothing, so the site keeps yesterday's data.
+- **Automatic re-runs:** if a scheduled run is blocked or quarantines a company, the snapshot runs again 20 minutes later. A second scheduled run each afternoon also retries the day if the morning run never fired or was blocked, and does nothing otherwise. Re-running a day replaces it, so reruns are safe.
 - **Tests on every run:** unit tests before the pipeline, dbt data tests after modeling; any failure emails the maintainer.
 
 ## Tech stack
