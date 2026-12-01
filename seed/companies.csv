@@ -100,7 +100,6 @@ Figure,greenhouse,figureai,300,"Sunnyvale, CA",Robotics
 Saronic,ashby,saronic,300,"Austin, TX",Defense
 Commure,ashby,commure,500,"Mountain View, CA",Health
 Abridge,ashby,abridge,300,"San Francisco, CA",Health/AI
-Cursor,ashby,cursor,300,"San Francisco, CA",AI/Dev tools
 Wonderful,ashby,wonderful,400,"Tel Aviv, Israel",AI
 Mercor,ashby,mercor,300,"San Francisco, CA",AI/Hiring
 Cognition,ashby,cognition,300,"San Francisco, CA",AI/Dev tools
@@ -126,7 +125,6 @@ Valerie Health,ashby,valeriehealth,60,,Health/AI
 Pika,ashby,pika,60,"Palo Alto, CA",AI/Video
 Crusoe,ashby,crusoe,1000,"San Francisco, CA",AI cloud
 CoreWeave,greenhouse,coreweave,1500,"Livingston, NJ",AI cloud
-xAI,greenhouse,xai,1200,"Palo Alto, CA",AI (part of SpaceX)
 Cerebras,ashby,cerebras,700,"Sunnyvale, CA",AI chips
 Baseten,ashby,baseten,200,"San Francisco, CA",AI infra
 LangChain,ashby,langchain,200,"San Francisco, CA",AI infra
@@ -135,7 +133,7 @@ Fireworks AI,ashby,fireworks,200,"Redwood City, CA",AI infra
 SambaNova,greenhouse,sambanovasystems,500,"Palo Alto, CA",AI chips
 Snorkel AI,greenhouse,snorkelai,300,"Redwood City, CA",AI/Data
 Anyscale,ashby,anyscale,250,"San Francisco, CA",AI infra
-Shield AI,lever,shieldai,1100,"San Diego, CA",Defense
+Shield AI,ashby,shield,1100,"San Diego, CA",Defense
 Rocket Lab,greenhouse,rocketlab,2600,"Long Beach, CA",Space
 Relativity Space,greenhouse,relativity,1000,"Long Beach, CA",Space
 Waymo,greenhouse,waymo,2500,"Mountain View, CA",Autonomy
