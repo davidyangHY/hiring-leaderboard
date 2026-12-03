@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-02T06:53:25+00:00",
-  "last_snapshot": "2026-12-02",
+  "generated_at": "2026-12-03T11:31:02+00:00",
+  "last_snapshot": "2026-12-03",
   "date_min": "2009-12-05",
-  "date_max": "2026-12-02",
+  "date_max": "2026-12-03",
   "total_companies": 198,
-  "total_open_roles": 30319,
+  "total_open_roles": 30372,
   "functions": [
     "Data",
     "Design",
