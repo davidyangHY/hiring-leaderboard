@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-09T01:50:33+00:00",
-  "last_snapshot": "2026-12-09",
+  "generated_at": "2026-12-10T00:06:47+00:00",
+  "last_snapshot": "2026-12-10",
   "date_min": "2009-12-05",
   "date_max": "2026-12-09",
   "total_companies": 198,
-  "total_open_roles": 30311,
+  "total_open_roles": 30388,
   "functions": [
     "Data",
     "Design",
@@ -23,6 +23,10 @@
     {
       "company": "Abnormal Security",
       "since": "2026-12-03"
+    },
+    {
+      "company": "Spotify",
+      "since": "2026-12-09"
     }
   ]
 }
