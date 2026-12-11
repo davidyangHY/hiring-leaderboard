@@ -7,3 +7,5 @@ captured_at,company,reason
 2026-12-09,Abnormal Security,could not be fetched after retries (HTTP 404 from https://boards-api.greenhouse.io/v1/boards/abnormalsecurity/departments)
 2026-12-10,Abnormal Security,could not be fetched after retries (HTTP 404 from https://boards-api.greenhouse.io/v1/boards/abnormalsecurity/departments)
 2026-12-10,Spotify,"0 roles today but 104 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
+2026-12-11,Abnormal Security,could not be fetched after retries (HTTP 404 from https://boards-api.greenhouse.io/v1/boards/abnormalsecurity/departments)
+2026-12-11,Spotify,"0 roles today but 104 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
