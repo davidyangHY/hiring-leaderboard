@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-17T16:21:55+00:00",
-  "last_snapshot": "2026-12-17",
+  "generated_at": "2026-12-18T15:51:57+00:00",
+  "last_snapshot": "2026-12-18",
   "date_min": "2009-12-05",
-  "date_max": "2026-12-17",
+  "date_max": "2026-12-18",
   "total_companies": 198,
-  "total_open_roles": 30418,
+  "total_open_roles": 30367,
   "functions": [
     "Data",
     "Design",
@@ -23,6 +23,10 @@
     {
       "company": "Abnormal Security",
       "since": "2026-12-03"
+    },
+    {
+      "company": "Coursera",
+      "since": "2026-12-17"
     },
     {
       "company": "Spotify",
