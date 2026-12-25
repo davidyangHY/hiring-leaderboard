@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-24T16:56:55+00:00",
-  "last_snapshot": "2026-12-24",
+  "generated_at": "2026-12-25T16:37:02+00:00",
+  "last_snapshot": "2026-12-25",
   "date_min": "2009-12-05",
-  "date_max": "2026-12-24",
+  "date_max": "2026-12-25",
   "total_companies": 198,
-  "total_open_roles": 30325,
+  "total_open_roles": 30297,
   "functions": [
     "Data",
     "Design",
@@ -31,6 +31,10 @@
     {
       "company": "Coursera",
       "since": "2026-12-17"
+    },
+    {
+      "company": "Miro",
+      "since": "2026-12-24"
     },
     {
       "company": "Spotify",
