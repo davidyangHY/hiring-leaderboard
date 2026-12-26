@@ -53,3 +53,8 @@ captured_at,company,reason
 2026-12-25,Coursera,could not be fetched after retries (HTTP 404 from https://boards-api.greenhouse.io/v1/boards/coursera/departments)
 2026-12-25,Miro,"0 roles today but 11 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
 2026-12-25,Spotify,"0 roles today but 104 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
+2026-12-26,Abnormal Security,could not be fetched after retries (HTTP 404 from https://boards-api.greenhouse.io/v1/boards/abnormalsecurity/departments)
+2026-12-26,Character.AI,"0 roles today but 10 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
+2026-12-26,Coursera,could not be fetched after retries (HTTP 404 from https://boards-api.greenhouse.io/v1/boards/coursera/departments)
+2026-12-26,Miro,"0 roles today but 11 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
+2026-12-26,Spotify,"0 roles today but 104 on its last good snapshot. If the board really is empty or has moved, fix or remove it in seed/companies.csv."
